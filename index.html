@@ -143,6 +143,8 @@ th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:2px solid var(--paper
 .pty{display:grid;gap:6px}
 .pty div{display:grid;grid-template-columns:26px minmax(0,1fr) auto 92px;gap:10px;align-items:center;background:var(--paper2);border-radius:4px;padding:4px 4px 4px 12px;font-weight:800}
 .pty .me{background:var(--sun)}.pty .out{opacity:.6}
+#code{font:800 24px/1 var(--txt);letter-spacing:.15em;text-transform:uppercase;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:4px;width:8em;min-height:48px;padding:6px 12px}
+#netnote button{min-height:44px;margin-left:10px;padding:4px 14px}
 .pty input{font:800 16px/1.2 var(--txt);color:var(--ink);background:#fff8;border:0;border-radius:4px;min-height:44px;width:100%;padding:8px 10px}
 .pty input:focus-visible{outline:4px solid var(--teal)}
 .pty button{padding:8px;text-align:center;font-size:14px;background:#fff8}
@@ -179,6 +181,7 @@ button:disabled{opacity:.45;cursor:default}
     <div class="menu">
       <button class="go" data-do="solo">Play solo</button>
       <button class="go" data-do="versus">Play together</button>
+      <button class="go" data-do="online" id="onbtn">Play online</button>
       <button data-do="cup">Enter the Cup</button>
       <button data-do="party">Party mode</button>
       <button data-do="help">Controls and rules</button>
@@ -220,6 +223,7 @@ button:disabled{opacity:.45;cursor:default}
       </tbody></table></div>
     <p><b>On a phone.</b> Hold it sideways. Drag anywhere on the left half to run, and drag further out to sprint. The buttons on the right pass, shoot, surge, sprint and do tricks.</p>
     <p><b>Full screen.</b> Use the button in the top right corner. Leaving full screen in the middle of a match pauses it. iPhones do not offer it to web pages: when you join over Wi-Fi, tap Share, then Add to Home Screen, and open the game from there.</p>
+    <p><b>Online.</b> Choose Play online. One player hosts and sends the link or the five-character code, and the others join from their own phone or computer. The host has to keep the game on screen.</p>
     <p><b>Over Wi-Fi or a hotspot.</b> Run start-lan.bat from the game folder on one computer. Everyone else on the same network opens the address it shows in a browser, on a phone or a laptop.</p>
     <p><b>Shooting.</b> Hold to charge, release to shoot. Push up or down to pick a corner. A completely full charge flies over the bar.</p>
     <p><b>Tricks.</b> With the ball, press trick as a defender closes in. Push towards their goal, or nowhere, to flick the ball over the defender's head. Push up or down to sidestep, which also dodges slide tackles. Pull back to spin past somebody right on top of you. Beat a defender and you gain Surge. Flick too late and the ball hits them.</p>
@@ -250,6 +254,14 @@ button:disabled{opacity:.45;cursor:default}
 <section class="screen" id="result"><div class="panel" id="resbox"></div></section>
 <section class="screen" id="cup"><div class="panel" id="cupbox"></div></section>
 <section class="screen" id="party"><div class="panel" id="partybox"></div></section>
+<section class="screen" id="online"><div class="panel">
+  <h2>Play online</h2>
+  <p>One phone or computer hosts and the others join with its code. Everybody needs internet.</p>
+  <div class="row"><button class="go" data-do="hostnew">Host a game</button></div>
+  <p id="joinlab">Or type the code a friend gave you:</p>
+  <div class="row"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-labelledby="joinlab"><button data-do="join">Join</button></div>
+  <div class="row"><button data-do="title">Back</button></div>
+</div></section>
 <section class="screen" id="wait"><div class="panel" id="waitbox"></div></section>
 <button class="fs" id="fs" data-do="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="b" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>Full screen</span></button>
 <div id="toast" role="status"></div>
@@ -337,7 +349,7 @@ const SFX={
 };
 
 /* ───────── Network state (the rest is further down) ───────── */
-const CN=window.COMET_NET,net={host:!!CN&&CN.host,guest:!!CN&&!CN.host,ws:null,open:false,taken:false,on:false,mute:false,q:[],buf:[],last:0,off:0,jit:0,me:0,n:0,l:null,sent:''};
+const ONL=!window.COMET_NET&&/^#(host|join)-([A-Z2-9]{5})$/.exec(location.hash),CN=ONL?{host:ONL[1]==="host",urls:[]}:window.COMET_NET,net={host:!!CN&&CN.host,guest:!!CN&&!CN.host,ws:null,open:false,taken:false,on:false,mute:false,q:[],buf:[],last:0,off:0,jit:0,me:0,n:0,l:null,sent:''};
 const r2=v=>Math.round(v*100)/100,ev=(...a)=>{if(net.host&&!net.mute&&!G.auto&&net.q.length<200)net.q.push(a)};   // sounds and effects the guests should get too
 for(const k in SFX)if(k!=='ui'){const f=SFX[k];SFX[k]=(...a)=>{ev('a',k,...a);f(...a)}}
 
@@ -1170,7 +1182,8 @@ function drawSetup(){
   const seg=(id,label,a,cur,key)=>$(id).innerHTML=label+a.map(([v,t])=>`<button aria-pressed="${v===cur}" data-set="${key},${v}">${t}</button>`).join('');
   seg('segLen','Match',[[2,'2 min'],[3,'3 min'],[5,'5 min']],sel.len,'len');seg('segLvl','Computer',LV.map((l,i)=>[i,l.name]),sel.lvl,'lvl');
   $('start').textContent=cupMode?'Draw the bracket':'Kick off';
-  $('netnote').textContent=!net.host?'':net.taken?'Another tab on this computer is now the host. Reload this one to host from here.':!net.open?'The network connection is off. Restart start-lan.bat to let friends join.':CN.urls.length?'Friends on the same network join in a browser at '+CN.urls.join(' or '):'This computer is not on a network, so nobody else can join yet.';
+  if(ONL&&net.host)$('netnote').innerHTML=net.open?`Online code: <b>${ONL[2]}</b><button data-do="share">Send link</button>`:'Going online…';
+  else $('netnote').textContent=!net.host?'':net.taken?'Another tab on this computer is now the host. Reload this one to host from here.':!net.open?'The network connection is off. Restart start-lan.bat to let friends join.':CN.urls.length?'Friends on the same network join in a browser at '+CN.urls.join(' or '):'This computer is not on a network, so nobody else can join yet.';
   lobby();
 }
 function humansFromDevs(){return devs.filter(d=>d.side&&!d.off).map(d=>({dev:d,t:d.side<0?0:1}))}
@@ -1252,12 +1265,42 @@ document.addEventListener('input',e=>{const id=e.target.dataset.name;if(id)party
 document.addEventListener('focusout',e=>{if(e.target.dataset.name)setTimeout(redraw,250)});        // after the click that ended the typing
 
 /* ───────── Network play: the host page runs the match, guests send buttons and draw what they are sent (see server.js) ───────── */
+/* Online play: browsers talk to each other directly. The free PeerJS service only introduces them by code. Same messages as server.js */
+function peerLink(){
+  const w={readyState:0,send(){},close(){}},room='comet-cup-'+ONL[2],all=new Map();let peer,n=net.pid||0,beat;
+  const end=why=>{if(w.readyState===3)return;w.readyState=3;clearInterval(beat);if(why)net.why=why;if(peer)peer.destroy();setTimeout(()=>w.onclose())};
+  const up=()=>{w.readyState=1;net.why='';w.onopen()};
+  const go=()=>{
+    peer=net.host?new Peer(room):new Peer();
+    peer.on('error',e=>{if(e.type==='peer-unavailable')end('nocode');else if(w.readyState!==1)end(e.type)});
+    peer.on('disconnected',()=>{if(w.readyState===0)end('network')});         // a running match does not need the service
+    if(net.host){
+      peer.on('open',()=>{if(w.readyState===0)up()});
+      peer.on('connection',c=>{
+        if(all.size>=8)return c.close();const id=net.pid=++n,key=String(c.metadata||'').replace(/[^a-z0-9]/gi,'').slice(0,24);c.seen=performance.now();
+        const bye=()=>{if(all.delete(id)&&w.readyState===1)w.onmessage({data:`-${id}|`})};c.bye=bye;
+        c.on('open',()=>{all.set(id,c);w.onmessage({data:`+${id}|${key}`})});
+        c.on('data',t=>{c.seen=performance.now();if(all.has(id)&&typeof t==='string'&&t&&t.length<1000)w.onmessage({data:id+'|'+t})});
+        c.on('close',bye);c.on('error',bye)});
+      const put1=(c,t)=>{if(c&&c.open&&c.dataChannel.bufferedAmount<2e5)c.send(t)};
+      w.send=t=>{if(t[0]==='*'){for(const c of all.values())put1(c,t.slice(1));return}const i=t.indexOf('|');put1(all.get(+t.slice(0,i)),t.slice(i+1))};
+      let was=performance.now();beat=setInterval(()=>{const now=performance.now(),slept=now-was>5000;was=now;if(peer.disconnected&&!peer.destroyed)peer.reconnect();
+        for(const c of[...all.values()])if(slept)c.seen=now;else if(now-c.seen>9000){c.bye();c.close()}},2000);
+    }else peer.on('open',()=>{
+      const c=peer.connect(room,{reliable:true,serialization:'raw',metadata:net.key}),t0=performance.now();let seen=0;
+      c.on('open',()=>{seen=performance.now();w.send=t=>{if(c.open)c.send(t)};up()});
+      c.on('data',t=>{seen=performance.now();w.onmessage({data:t})});c.on('close',()=>end('lost'));c.on('error',()=>end('lost'));
+      beat=setInterval(()=>{const now=performance.now();if(seen?now-seen>9000:now-t0>15000)return end(seen?'lost':'blocked');if(seen&&c.open)c.send('')},2000)});
+  };
+  if(window.Peer)go();else{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';e.onload=go;e.onerror=()=>{e.remove();end('network')};document.head.append(e)}
+  return w;
+}
 const wsUp=()=>net.ws&&net.ws.readyState===1;
 function netOpen(){
-  const w=net.ws=new WebSocket(`ws://${location.host}/ws?${net.host?'host':'key='+net.key}`);
+  const w=net.ws=ONL?peerLink():new WebSocket(`ws://${location.host}/ws?${net.host?'host':'key='+net.key}`);
   w.onopen=()=>{net.open=true;redraw()};
   w.onmessage=e=>{try{net.host?hostGot(e.data):guestGot(JSON.parse(e.data))}catch(x){console.warn('Ignored a network message',x)}};
-  w.onclose=()=>{net.open=false;if(net.host)devs.filter(d=>d.far&&!d.off).forEach(dropFar);else waitFor({st:'lost'});redraw();if(net.taken)toast('Another tab on this computer is now the host');else setTimeout(netOpen,1500)};
+  w.onclose=()=>{net.open=false;if(net.host)devs.filter(d=>d.far&&!d.off).forEach(dropFar);else waitFor({st:ONL&&net.why!=='lost'?'nohost':'lost'});redraw();if(net.taken)toast('Another tab on this computer is now the host');else setTimeout(netOpen,1500)};
 }
 /* host */
 const netState=()=>ui==='setup'?'pick':ui==='party'?'party':ui==='result'?'after':G.scene==='match'&&!G.auto&&(ui==='play'||ui==='pause'||ui==='help')?'match':'wait';
@@ -1304,9 +1347,10 @@ function waitFor(l){
   const h=(st==='pick'?`<h2>${l.side?'You play for '+D[l.side<0?0:1].name:'You are watching'}</h2><p>${l.cup?D[0].name+' enter the Cup.':D[0].name+' v '+D[1].name+'.'} The match starts when the host kicks off.</p><div class="row">${b(-1,'Join '+D[0].name)}${b(0,'Watch')}${l.cup?'':b(1,'Join '+D[1].name)}</div>`
     :st==='after'?`<h2>${D[0].short} ${+l.sc[0]} – ${+l.sc[1]} ${D[1].short}</h2><p>Full time. Waiting for the host to start the next match.</p>`
     :st==='party'?`<h2>${l.pos<0?'You are sitting out':l.pos<2?'You are up next':'You are number '+(l.pos+1)+' in line'}</h2><p>${l.msg?clean(l.msg)+'. ':''}${l.nx?'Next: '+clean(l.nx)+'. ':''}First to three goals, and the winner stays on.</p><div class="pty">${l.pt.map(([n,w],i)=>`<div class="${i===l.pos?'me':''}"><span>${i+1}</span><span>${clean(n)}</span><span>${+w===1?'1 win':+w+' wins'}</span></div>`).join('')}</div>`
+    :ONL&&(st==='lost'||st==='nohost')?`<h2>${st==='lost'?'Connection lost':'Joining '+ONL[2]}</h2><p>${{nocode:'No game with this code is open right now. Check the code, and that the host still has the game on screen.',blocked:'The host was found, but the two networks do not allow a direct connection. Put both phones on the same Wi-Fi or hotspot.',network:'The online service cannot be reached. Check your internet connection.'}[net.why]||'Connecting to the host.'} This page keeps trying.</p>`
     :st==='lost'?'<h2>Connection lost</h2><p>Trying again. Check that you are still on the same network as the host, and that the game is still running there.</p>'
     :st==='nohost'?'<h2>Waiting for the host</h2><p>Open the game on the computer that is running it. This page carries on by itself.</p>'
-    :'<h2>You are in</h2><p>Waiting for the host to set up a match.</p>')+(PHONE?'<p>Hold your phone sideways to play.'+(document.fullscreenEnabled||navigator.standalone?'':' For full screen on an iPhone, tap Share, then Add to Home Screen, and open the game from there.')+'</p>':'<p>Play with W A S D and F, G, H, T, with the arrow keys and K, L, J, I, or with a controller.</p>');
+    :'<h2>You are in</h2><p>Waiting for the host to set up a match.</p>')+(PHONE?'<p>Hold your phone sideways to play.'+(document.fullscreenEnabled||navigator.standalone?'':' For full screen on an iPhone, tap Share, then Add to Home Screen, and open the game from there.')+'</p>':'<p>Play with W A S D and F, G, H, T, with the arrow keys and K, L, J, I, or with a controller.</p>')+(ONL?'<div class="row"><button data-do="offline">Leave</button></div>':'');
   if(memo.wait!==h){memo.wait=h;$('waitbox').innerHTML=h}
   if(!G.auto)attract();if(ui!=='wait'){$('banner').classList.remove('on');show('wait')}
 }
@@ -1346,7 +1390,12 @@ net.send=o=>{if(wsUp())net.ws.send(JSON.stringify(o))};
 if(net.guest){$('tpause').style.display='none';net.key='';try{net.key=sessionStorage.getItem('comet-key')||''}catch(e){}if(!net.key){net.key=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('comet-key',net.key)}catch(e){}}}
 
 /* ───────── Events and loop ───────── */
-const ACT={solo(){openSetup(1,false)},versus(){openSetup(2,false)},cup(){openSetup(1,true)},party:openParty,partyplay(){audioOn();partyPlay()},partynew(){Object.assign(party,{w:{},king:'',run:0});openParty()},help(){backTo=ui;show('help')},back(){show(backTo)},title:goTitle,start:begin,
+const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v%31]).join('');
+addEventListener('hashchange',()=>location.reload());
+if(window.COMET_NET)$('onbtn').remove();else if(ONL)$('onbtn').textContent='Leave online game';
+const ACT={online(){if(ONL)ACT.offline();else show('online')},offline(){location.hash=''},hostnew(){location.hash='host-'+roomCode()},
+  join(){const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[A-Z2-9]{5}$/.test(c))location.hash='join-'+c;else toast('The code has five letters or numbers')},
+  share(){const u=location.href.split('#')[0]+'#join-'+ONL[2];if(PHONE&&navigator.share)navigator.share({title:'Comet Cup',url:u}).catch(()=>{});else navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast('Give your friend the code '+ONL[2]))},solo(){openSetup(1,false)},versus(){openSetup(2,false)},cup(){openSetup(1,true)},party:openParty,partyplay(){audioOn();partyPlay()},partynew(){Object.assign(party,{w:{},king:'',run:0});openParty()},help(){backTo=ui;show('help')},back(){show(backTo)},title:goTitle,start:begin,
   prevL(){cycle(-1,-1)},nextL(){cycle(-1,1)},prevR(){cycle(1,-1)},nextR(){cycle(1,1)},resume(){G.paused=false;show('play')},tpause(){pause()},full(){$('fs').blur();document.fullscreenElement?document.exitFullscreen():goFull()},
   sound(){snd.on=!snd.on;if(snd.out)snd.out.gain.value=snd.on?.5:0;$('snd').textContent='Sound: '+(snd.on?'on':'off')},
   restart(){show('play');startMatch(G.sides[0],G.sides[1],G.humansCfg,G.opt)},again(){const s=devs.map(d=>d.side);openSetup(1,false);devs.forEach((d,i)=>d.side=s[i]||0);drawSetup()},cupnext(){showCup()},cupplay:cupPlay};
@@ -1361,10 +1410,10 @@ function setupMove(d,x,z){if(x)moveDev(d,d.side+x);else if(z&&d.side)cycle(d.sid
 const shiftOff=e=>{if(!e.shiftKey){keys.delete('ShiftLeft');keys.delete('ShiftRight')}};   // Windows can drop a keyup when both Shifts are held
 addEventListener('keydown',e=>{
   shiftOff(e);  if(e.ctrlKey||e.metaKey||e.altKey)return;audioOn();const c=e.code;
-  if(e.target.tagName==='INPUT'){if(c==='Enter')e.target.blur();return}
+  if(e.target.tagName==='INPUT'){if(c==='Enter'){e.target.blur();if(e.target.id==='code')ACT.join()}return}
   if(ui==='play'){keys.add(c);if(/^(Arrow|Space|Enter|Numpad|Key[WASDFGHJKLTI]$)/.test(c))e.preventDefault();if(c==='Escape'&&!e.repeat)pause();return}
   if(e.repeat)return;
-  if(c==='Escape'){if(ui==='pause')ACT.resume();else if(ui==='help')ACT.back();else if(ui==='setup'||ui==='party')goTitle();return}
+  if(c==='Escape'){if(ui==='pause')ACT.resume();else if(ui==='help')ACT.back();else if(ui==='setup'||ui==='party'||ui==='online')goTitle();return}
   if(ui==='setup'){const D={KeyA:[0,-1,0],KeyD:[0,1,0],KeyW:[0,0,-1],KeyS:[0,0,1],ArrowLeft:[1,-1,0],ArrowRight:[1,1,0],ArrowUp:[1,0,-1],ArrowDown:[1,0,1]}[c];if(D){e.preventDefault();$('start').focus();setupMove(devs[D[0]],D[1],D[2])}return}
   if(c==='ArrowDown'||c==='ArrowRight'||c==='KeyS'){e.preventDefault();nav(1)}if(c==='ArrowUp'||c==='ArrowLeft'||c==='KeyW'){e.preventDefault();nav(-1)}
 });
@@ -1388,7 +1437,7 @@ function frame(now){
 }
 window.cometCup={                                   // handles for testing from the console
   G,tick,step,pollPads,hud,draw,renderer,startMatch,TEAMS,LV,devs,sel,readPad,padName,net,netApply,netSend,netInput,touchDev,PICK,trick,pickUp,own};
-resize();goTitle();if(net.guest)waitFor({st:'nohost'});if(CN)netOpen();requestAnimationFrame(t=>{last=t;frame(t)});
+resize();goTitle();if(net.guest)waitFor({st:'nohost'});if(CN)netOpen();if(ONL&&net.host)openSetup(2,false);requestAnimationFrame(t=>{last=t;frame(t)});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in cache){cache[k].forEach(m=>scene.remove(m.root));delete cache[k]}if(G.scene==='match'){setWorld(...G.sides);useModels(...G.sides)}else preview()});
 }
 </script>
