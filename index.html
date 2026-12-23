@@ -228,7 +228,7 @@ button:disabled{opacity:.45;cursor:default}
     <p><b>Over Wi-Fi or a hotspot.</b> Run start-lan.bat from the game folder on one computer. Everyone else on the same network opens the address it shows in a browser, on a phone or a laptop.</p>
     <p><b>Passing.</b> Tap for a pass along the ground. Hold and release for a lob over the defenders. The longer you hold, the further it goes.</p>
     <p><b>Shooting.</b> Hold to charge, release to shoot. Push up or down to pick a corner. A completely full charge flies over the bar.</p>
-    <p><b>Tricks.</b> With the ball, press trick as a defender closes in. Push towards their goal, or nowhere, to flick the ball over the defender's head. Push up or down to sidestep, which also dodges slide tackles. Pull back to spin past somebody right on top of you. Beat a defender and you gain Surge. Flick too late and the ball hits them.</p>
+    <p><b>Tricks.</b> With the ball, press trick as a defender closes in. Push towards their goal, or nowhere, to flick the ball over the defender's head. Push up or down to sidestep, which also dodges slide tackles. Pull back to spin past somebody right on top of you. Beat a defender and you gain Surge. Flick too late and the ball hits them. Each player can do a trick every three seconds.</p>
     <p><b>Volleys.</b> Press shoot while a pass is on its way to you and you hit it first time.</p>
     <p><b>Surge.</b> The meter fills with time, passes, tackles, tricks and the yellow shards that drop on the pitch. It has two parts. With one part full, surge with the ball in the opponents' half fires your team's special shot, and the keeper gets a duel. With both parts full the shot is a certain goal and uses them both. Without the ball, surge uses one part for your team's field power, anywhere on the pitch.</p>
     <p><b>Surge duels.</b> When a special shot from one part of the meter gets to the goal, time stops. Both sides hammer shoot, and the faster side wins.</p>
@@ -530,7 +530,7 @@ function trick(p,x,z){                                // push towards goal or no
   const T=G.T[p.t],still=hyp(x,z)<.3,u=x*T.dir,k=still||u>=Math.abs(z)?'flick':-u>Math.abs(z)?'spin':'step';
   if(k==='flick'&&!still)p.f=Math.atan2(x,z);
   const sx=Math.sin(p.f),sz=Math.cos(p.f),O=opps(p.t).filter(q=>!q.gk&&q.st!=='fall'&&q.st!=='ice').map(q=>{const d=dist(p,q)||.01;return{q,d,c:((q.x-p.x)*sx+(q.z-p.z)*sz)/d}}).sort((a,b)=>a.d-b.d),n=O[0];
-  p.trickCd=1.1;
+  p.trickCd=3;
   if(k==='flick'&&O.some(o=>o.d<1.35&&o.c>.3)){loosen(p,-sx*4,-sz*4);set(p,'rise');SFX.tackle();return}   // too late: it hits the defender
   const beat=O.filter(o=>k==='flick'?o.d<4.8&&o.c>.35:k==='spin'?o.d<2.3&&o.q.st!=='slide':o.d<3.2||o.q.st==='slide'&&o.d<4.5),away=n?sgn(p.z-n.q.z||rnd(-1,1)):sgn(rnd(-1,1));
   set(p,k);
