@@ -230,13 +230,13 @@ button:disabled{opacity:.45;cursor:default}
     <p><b>Shooting.</b> Hold to charge, release to shoot. Push up or down to pick a corner. A completely full charge flies over the bar.</p>
     <p><b>Tricks.</b> With the ball, press trick as a defender closes in. Push towards their goal, or nowhere, to flick the ball over the defender's head. Push up or down to sidestep, which also dodges slide tackles. Pull back to spin past somebody right on top of you. Beat a defender and you gain Surge. Flick too late and the ball hits them.</p>
     <p><b>Volleys.</b> Press shoot while a pass is on its way to you and you hit it first time.</p>
-    <p><b>Surge.</b> The meter fills with time, passes, tackles, tricks and the yellow shards that drop on the pitch. It has two parts. With one part full, surge with the ball fires your team's special shot, and the keeper gets a duel. With both parts full the shot is a certain goal and uses them both. Without the ball, surge uses one part for your team's field power.</p>
+    <p><b>Surge.</b> The meter fills with time, passes, tackles, tricks and the yellow shards that drop on the pitch. It has two parts. With one part full, surge with the ball in the opponents' half fires your team's special shot, and the keeper gets a duel. With both parts full the shot is a certain goal and uses them both. Without the ball, surge uses one part for your team's field power, anywhere on the pitch.</p>
     <p><b>Surge duels.</b> When a special shot from one part of the meter gets to the goal, time stops. Both sides hammer shoot, and the faster side wins.</p>
     <p><b>Pickups.</b> Run through a shard to take it. Lightning fills the meter. The others are a giant ball that bowls players over, a freeze for the two nearest opponents, a magnet that pulls loose balls to your team, and a smaller goal for you to defend. They land nearer the team that is behind.</p>
     <p><b>Party mode.</b> One against one with computer teammates, first to three goals. The winner stays on, the loser goes to the back of the line, and the wins add up until you close the game.</p>
     <p><b>Flip.</b> With the meter not full, the same button somersaults you over a slide tackle.</p>
     <p><b>Asking for the ball.</b> Press pass when a computer teammate has it and they will play it to you.</p>
-    <p><b>Keepers.</b> When your keeper catches the ball, you can walk around the penalty area with it. Tap pass to throw it out, or hold for a long throw. Opponents are kept back until you do, and after six seconds the keeper throws it anyway.</p>
+    <p><b>Keepers.</b> When your keeper catches the ball, you can walk around the penalty area with it. Tap pass to throw it out, or hold for a long throw. Opponents are kept back until you do, and after six seconds the keeper kicks it out long.</p>
     <p><b>Walls.</b> The ball bounces off the force field, so there are no throw-ins, corners or fouls. A draw goes to golden goal.</p>
     <div class="row"><button class="go" data-do="back">Got it</button></div>
   </div>
@@ -608,7 +608,7 @@ function humanCmd(h,dt){
     if(e.trick)return trick(p,i.x,i.z);
     if(e.shoot||e.pass){p.chg=.02;p.cp=!e.shoot}        // cp: charging a pass, not a shot
     if(p.chg>0){p.chg=Math.min(1,p.chg+dt/.7);if(!(p.cp?i.pass:i.shoot))return p.cp?doPass(p,i.x,i.z,null,p.chg):doShot(p,i.z,p.chg)}
-    if(e.surge)T.surge>=1&&!G.cine?surgeShot(p):flip(p);
+    if(e.surge)T.surge>=1&&!G.cine&&p.x*T.dir>0?surgeShot(p):flip(p);
     return;
   }
   const mate=b.owner&&b.owner.t===p.t;
@@ -692,7 +692,7 @@ function aiCarrier(p,T,dt){
 }
 function aiKeeper(p,dt){
   const T=G.T[p.t],b=G.ball,gx=-T.dir*L,o=b.owner,D=T.dir,walk=p.hold&&p.hum;p.cmd.sprint=false;if(!walk)p.cmd.x=p.cmd.z=0;
-  if(p.hold){p.holdT+=dt;if(!walk||hyp(p.cmd.x,p.cmd.z)<.12)p.f=turn(p.f,Math.atan2(D,0),dt*8);if(p.holdT>(p.hum?6:1)){let q=null,bs=-9;for(const m of mates(p)){let op=99;for(const e of opps(p.t))op=Math.min(op,dist(e,m));const s=Math.min(op,8)-dist(p,m)*.08;if(s>bs){bs=s;q=m}}doPass(p,0,0,q)}return}
+  if(p.hold){p.holdT+=dt;if(!walk||hyp(p.cmd.x,p.cmd.z)<.12)p.f=turn(p.f,Math.atan2(D,0),dt*8);if(p.hum&&p.holdT>6)return doPass(p,D,0,null,.8);if(!p.hum&&p.holdT>1){let q=null,bs=-9;for(const m of mates(p)){let op=99;for(const e of opps(p.t))op=Math.min(op,dist(e,m));const s=Math.min(op,8)-dist(p,m)*.08;if(s>bs){bs=s;q=m}}doPass(p,0,0,q)}return}
   if(!free(p))return;
   if(b.shot&&!o&&b.vx*D<0){
     const src=b.fake||b,tc=(p.x-src.x)/(src.vx||-.01);
@@ -732,7 +732,7 @@ function movePlayer(p,dt){
   }
   if(p.st!=='flip'&&p.st!=='leap'&&(p.y>0||p.vy>0)){p.vy-=26*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y===0)p.vy=0}
   p.x=clamp(p.x+p.vx*dt,-L+.6,L-.6);p.z=clamp(p.z+p.vz*dt,-W+.6,W-.6);
-  if(p.hold){p.x=T.dir*clamp(p.x*T.dir,-L+1.6,-L+12);p.z=clamp(p.z,-10.5,10.5)}      // a keeper with the ball stays in the box
+  if(p.hold){const m=14*dt;p.x+=clamp(T.dir*clamp(p.x*T.dir,-L+1.6,-L+8.4)-p.x,-m,m);p.z+=clamp(clamp(p.z,-8.4,8.4)-p.z,-m,m)}      // a keeper with the ball stays inside the painted box
   p.sp=hyp(p.vx,p.vz);p.ph+=p.sp*dt*1.45+dt*.6;
 }
 function separate(dt){
@@ -1146,13 +1146,13 @@ function hud(dt){
   if(bT>0){bT-=dt;if(bT<=0)$('banner').classList.remove('on')}
   const me=G.H.find(h=>net.guest?h.me:h.dev.touch),tOn=ui==='play'&&!!me&&devs.includes(touchDev);
   if(tOn!==$('touch').classList.contains('on')){$('touch').classList.toggle('on',tOn);document.body.classList.toggle('touchy',tOn);touchOff()}
-  if(tOn)document.querySelector('#touch b[data-t=surge]').classList.toggle('full',G.T[me.t].surge>=1);
+  if(tOn)document.querySelector('#touch b[data-t=surge]').classList.toggle('full',G.T[me.t].surge>=1&&!(G.ball.owner&&G.ball.owner===me.p&&me.p.x*G.T[me.t].dir<=0));
   const D=G.duel,dl=$('duel'),dOn=!!D&&ui==='play';dl.classList.toggle('on',dOn);$('hud').classList.toggle('dl',dOn);document.querySelector('#touch b[data-t=shoot]').classList.toggle('full',dOn);
   if(dOn){const labs=[...new Set(G.H.filter(h=>net.guest?h.me:!h.dev.far).map(h=>h.dev.lab.shoot))];dl.children[1].firstElementChild.style.width=clamp(D.a?1-D.v:D.v,0,1)*100+'%';put(dl.children[2],'duel',labs.length?'Hammer '+labs.join(' or '):'Shot against keeper')}
   if(ui!=='play')return;const c=Math.max(0,Math.ceil(G.clock));put($('clk'),'clk',G.golden?'Golden':(c/60|0)+':'+String(c%60).padStart(2,'0'));
   if(!G.rep){const k=G.ball.owner,on=net.guest&&G.paused||G.phase==='play'&&k&&k.hold&&k.hum&&!k.hum.dev.far;$('hint').style.display=on?'block':'none';if(on)put($('hint'),'hint',net.guest&&G.paused?'The host paused the match':'Your keeper has it: move, then press '+k.hum.dev.lab.pass+' to throw or hold it to throw long')}else memo.hint='';
   G.T.forEach((T,i)=>{const e=$(i?'gR':'gL'),full=T.surge>=1,h=G.H.find(q=>q.t===i&&!q.dev.far&&!q.dev.touch);e.querySelector('b').style.width=T.surge*50+'%';e.classList.toggle('max',T.surge>=2);e.classList.toggle('full',full);
-    const mine=G.ball.owner&&G.ball.owner.t===i;put(e.children[0],'s'+i,(full?(mine?T.def.shot+(T.surge>=2?': certain goal':' ready'):T.def.field+' ready')+(h?': press '+h.dev.lab.surge:''):'Surge')+(T.mag>0?' · Magnet '+Math.ceil(T.mag):'')+(T.small>0?' · Small goal '+Math.ceil(T.small):''))});
+    const mine=G.ball.owner&&G.ball.owner.t===i;put(e.children[0],'s'+i,(full?(mine?T.def.shot+(G.ball.owner.x*T.dir<=0?': cross halfway':T.surge>=2?': certain goal':' ready'):T.def.field+' ready')+(h&&!(mine&&G.ball.owner.x*T.dir<=0)?': press '+h.dev.lab.surge:''):'Surge')+(T.mag>0?' · Magnet '+Math.ceil(T.mag):'')+(T.small>0?' · Small goal '+Math.ceil(T.small):''))});
 }
 
 /* ───────── Menus ───────── */
