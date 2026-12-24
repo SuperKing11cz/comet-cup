@@ -233,6 +233,7 @@ button:disabled{opacity:.45;cursor:default}
     <p><b>Over Wi-Fi or a hotspot.</b> Run start-lan.bat from the game folder on one computer. Everyone else on the same network opens the address it shows in a browser, on a phone or a laptop.</p>
     <p><b>Team size.</b> Pick 2 v 2, 3 v 3 or 4 v 4 before the match. Every team also has a goalkeeper, and smaller teams play on a smaller pitch. The computer fills the places nobody takes.</p>
     <p><b>Passing.</b> Tap for a pass along the ground. Hold and release for a lob over the defenders. The longer you hold, the further it goes.</p>
+    <p><b>High balls.</b> The dark spot is straight under the ball. The target shows where it comes down, and the ring around it closes in until it lands.</p>
     <p><b>Shooting.</b> Hold to charge, release to shoot. Push up or down to pick a corner. A completely full charge flies over the bar.</p>
     <p><b>Tricks.</b> With the ball, press trick as a defender closes in. Push towards their goal, or nowhere, to flick the ball over the defender's head. Push up or down to sidestep, which also dodges slide tackles. Pull back to spin past somebody right on top of you. Beat a defender and you gain Surge. Flick too late and the ball hits them. Each player can do a trick every three seconds.</p>
     <p><b>Volleys.</b> Press shoot while a pass is on its way to you and you hit it first time.</p>
@@ -871,6 +872,14 @@ function step(dt){
   for(const d of G.dec){d.x+=d.vx*dt;d.vy-=G.ball.grav*dt;d.y=Math.max(R,d.y+d.vy*dt);d.z+=d.vz*dt;d.life-=dt}
   G.dec=G.dec.filter(d=>d.life>0);
 }
+function landing(){                                   // where a ball above the players' heads comes down, and in how many seconds
+  const b=G.ball;if(G.phase!=='play'||G.auto||b.owner||b.sp||b.home||b.age<.1||!b.shot&&G.T.some(T=>T.mag>0)||b.y+b.vy*b.vy/b.grav/2<2.4)return 0;   // not while a magnet steers it
+  let{x,y,z,vx,vy,vz,grav:g,curve:c}=b,t=0;const h=1/120;                       // the same flight as in ballStep
+  for(;y>R||vy>0;t+=h){vz+=c*h;vy-=g*h;x+=vx*h;y+=vy*h;z+=vz*h;if(y>CEIL){y=CEIL;vy*=-.6}
+    if(Math.abs(z)>W-R){z=sgn(z)*(W-R);vz*=-.78;c=0}
+    if(Math.abs(x)>L-R){if(Math.abs(z)<G.T[x<0?0:1].gw&&y<GH)break;x=sgn(x)*(L-R);vx*=-.72;g=26;c=0}}
+  return[x,z,t];
+}
 function snap(){return{t:G.time,b:{x:G.ball.x,y:G.ball.y,z:G.ball.z,vis:G.ball.vis},d:G.dec.map(d=>({x:d.x,y:d.y,z:d.z})),
   p:G.P.map(p=>({x:p.x,y:p.y,z:p.z,f:p.f,st:p.st,tt:p.tt,dur:p.dur,sp:p.sp,ph:p.ph,kick:p.kick,chg:p.chg,hold:p.hold,dv:p.dv}))}}
 function tick(dt){
@@ -1124,6 +1133,10 @@ const ICON=Object.fromEntries(Object.entries({
 const iconM=new THREE.Sprite(ICON.surge);iconM.scale.set(1.9,1.9,1);iconM.renderOrder=4;iconM.visible=false;scene.add(iconM);
 const iceMat=new THREE.MeshToonMaterial({color:'#bff3ff',gradientMap:grad,transparent:true,opacity:.55,depthWrite:false}),iceG=new THREE.BoxGeometry(1.7,3,1.5),iceE=new THREE.EdgesGeometry(iceG),iceL=new THREE.LineBasicMaterial({color:'#ffffff'}),iceM=Array.from({length:10},()=>{const m=new THREE.Mesh(iceG,iceMat);m.add(new THREE.LineSegments(iceE,iceL));m.visible=false;scene.add(m);return m});
 const shardR=new THREE.Mesh(new THREE.RingGeometry(.9,1.15,28),flat('#ffe15a',{transparent:true,opacity:.7}));shardR.rotation.x=-Math.PI/2;scene.add(shardR);
+// high balls: a spot straight under the ball, and a target where it comes down with a ring that closes in until it lands
+const spotM=new THREE.Mesh(new THREE.CircleGeometry(.62,24),flat('#2b1230',{transparent:true,opacity:.6,depthWrite:false})),fallT={value:0},fallM=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:fallT},vertexShader:'varying vec2 v;void main(){v=uv*10.-5.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 v;uniform float t;void main(){float r=length(v),a=min(abs(r-1.25)-.17,r-.26),b=abs(r-1.25-min(t*2.6,3.5))-.1,d=min(a,b);if(d>.1&&r>1.25)discard;vec3 o=vec3(1.,.35,.17);gl_FragColor=d>.1?vec4(o,.3):vec4(d>0.?vec3(.17,.07,.19):a<0.?o:vec3(1.,.95,.86),1.);}'}));
+for(const m of[spotM,fallM]){m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m)}
 const marks=HCOL.map((c,i)=>{
   const u={c:{value:new THREE.Color(c)},p:{value:1},k:{value:0}},m=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:u,vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 v;uniform vec3 c;uniform float p,k;void main(){float r=length(v),a=atan(v.x,-v.y)/6.2832+.5;float o=0.;vec3 q=c;if(r>.62&&r<.8)o=a<p?1.:.3;if(r>.84&&r<1.&&a<k){o=1.;q=k>.99?vec3(1.,.25,.15):vec3(1.);}if(o==0.)discard;gl_FragColor=vec4(q,o);}'}));
@@ -1172,7 +1185,7 @@ function draw(dt,T){
   if(snd.crowd)snd.crowd.gain.value=lerp(snd.crowd.gain.value,ui==='setup'?.02:G.auto?.03:.05+G.excite*.22,.08);
   if(ui==='setup'){
     const x=setupX;
-    ballM.visible=trailM.visible=shardM.visible=shardR.visible=iconM.visible=false;iceM.forEach(m=>m.visible=false);shut.forEach(q=>q.m.visible=false);decM.forEach(m=>m.visible=false);marks.forEach(m=>m.m.visible=m.t.visible=false);
+    ballM.visible=trailM.visible=shardM.visible=shardR.visible=iconM.visible=spotM.visible=fallM.visible=false;iceM.forEach(m=>m.visible=false);shut.forEach(q=>q.m.visible=false);decM.forEach(m=>m.visible=false);marks.forEach(m=>m.m.visible=m.t.visible=false);
     live.forEach((m,i)=>{const cap=i===4||i===9,on=cap&&!(cupMode&&i===9);m.root.visible=on;m.vine.visible=false;if(on)pose(m,{x:cupMode?0:i===4?-x:x,y:0,z:0,f:cupMode?0:i===4?.42:-.42,st:setupHop[i===4?0:1]>T?'cheer':'run',tt:1,sp:0,ph:i,kick:0,chg:0,dv:1},T)});
   }else if(G.scene==='match'){
     const v=view();
@@ -1182,6 +1195,7 @@ function draw(dt,T){
     viewBall.set(v.b.x,v.b.y,v.b.z);spinD.subVectors(viewBall,lastB);const sp=spinD.length();lastB.copy(viewBall);
     if(sp>.001&&sp<3){spinAx.set(spinD.z,0,-spinD.x).normalize();if(spinAx.lengthSq()>.5)ballM.rotateOnWorldAxis(spinAx,sp/R)}ballM.scale.setScalar(R/R0);
     ballM.position.copy(viewBall);ballM.visible=v.b.vis;decM.forEach((m,i)=>{const d=v.d[i];m.visible=!!d;if(d)m.position.set(d.x,d.y,d.z)});
+    const l=net.guest?G.fall:landing();spotM.visible=fallM.visible=!!l;ballM.castShadow=!l;if(l){spotM.position.set(viewBall.x,.08,viewBall.z);spotM.scale.setScalar(R/R0);fallM.position.set(l[0],.07,l[1]);fallT.value=l[2]}   // the slanted sun shadow would point to the wrong place
     const b=G.ball,fast=!G.rep&&!b.owner&&v.b.vis&&hyp(b.vx,b.vz)>15,col=b.sp?G.T[b.sp.t].def.c3:'#fff3dc';trailM.visible=true;if(!G.paused)drawTrail(viewBall,fast,b.sp||!trail.length?col:tMat.uniforms.c.value.getStyle(),b.sp?.6:.3);
     if(!G.paused){v.p.forEach((p,i)=>{if(p.sp>2&&p.y<.4)lightTile(p.x,p.z,G.T[G.P[i].t].def.c1,p.sp>7.5?.55:.36)});
       if(fast)for(const q of[v.b,...v.d])if(q.y<4)lightTile(q.x,q.z,col,b.sp?.95:.6);if(fast&&!wasFast)wave(v.b.x,v.b.z,col,6,.22);wasFast=fast;
@@ -1416,7 +1430,7 @@ function netSend(now){
   if(!wsUp()||now-net.last<14)return;if(netState()!=='match'||!devs.some(d=>d.far&&!d.off)){net.q=[];return}
   net.last=now;const v=view(),b=G.ball,id=p=>p?G.P.indexOf(p):-1;
   net.ws.send('*'+JSON.stringify({k:'s',t:Math.round(now),m:G.T.map(T=>TEAMS.indexOf(T.def)),p:v.p.map(p=>[STS.indexOf(p.st),+p.hold,...PF.map(k=>r2(p[k]))]),
-    b:[v.b.x,v.b.y,v.b.z,b.vx,b.vz].map(r2),o:[+v.b.vis,id(b.owner),b.sp?b.sp.t:-1,r2(R)],d:v.d.map(d=>[r2(d.x),r2(d.y),r2(d.z)]),
+    b:[v.b.x,v.b.y,v.b.z,b.vx,b.vz].map(r2),o:[+v.b.vis,id(b.owner),b.sp?b.sp.t:-1,r2(R)],d:v.d.map(d=>[r2(d.x),r2(d.y),r2(d.z)]),f:(l=>l&&l.map(r2))(landing()),
     g:[G.phase,Math.ceil(G.clock),+G.golden,r2(G.excite),r2(G.shake),+G.paused,G.rep?G.rep.dir:0,id(G.cine&&G.cine.p)],T:G.T.map(T=>[T.score,Math.floor(T.surge*100)/100,r2(T.fast),r2(T.root),r2(T.hush),r2(T.mag),r2(T.small),r2(T.gw)]),
     h:G.H.map(h=>[h.dev.far?h.dev.net:0,h.t,id(h.p),h.p?r2(h.p.stam):0]),s:G.shard?[r2(G.shard.x),r2(G.shard.z),G.shard.k]:0,u:G.duel?[r2(G.duel.v),id(G.duel.k),G.duel.a]:0,e:net.q}));
   net.q=[];
@@ -1451,7 +1465,7 @@ function netApply(now){
   a.p.forEach((p,j)=>{const q=c.p[j],o=G.P[j],cut=far([p[2],p[4]],[q[2],q[4]]);o.st=STS[p[0]];o.hold=!!p[1];o.hum=null;
     PF.forEach((f,n)=>{const u=p[n+2],w=q[n+2];o[f]=f==='dv'||f==='dur'||cut||p[0]!==q[0]&&f==='tt'?u:f==='f'?turn(u,w,Math.abs((w-u)%TAU)*k):lerp(u,w,k)})});
   const b=G.ball,cut=far([a.b[0],a.b[2]],[c.b[0],c.b[2]]);['x','y','z','vx','vz'].forEach((f,n)=>b[f]=cut?a.b[n]:lerp(a.b[n],c.b[n],k));
-  b.vis=!!a.o[0];b.owner=G.P[a.o[1]]||null;b.sp=a.o[2]<0?null:{t:a.o[2]};R=a.o[3];G.dec=a.d.map(([x,y,z])=>({x,y,z}));
+  b.vis=!!a.o[0];b.owner=G.P[a.o[1]]||null;b.sp=a.o[2]<0?null:{t:a.o[2]};R=a.o[3];G.fall=a.f;G.dec=a.d.map(([x,y,z])=>({x,y,z}));
   const g=a.g,rep=g[6];G.phase=g[0];G.clock=g[1];G.golden=!!g[2];G.excite=g[3];G.shake=g[4];G.paused=!!g[5];
   if(rep&&!G.rep){$('hint').textContent='Replay. Press pass to skip';$('hint').style.display='block'}G.rep=rep?{dir:rep}:null;
   G.cine=g[7]<0?null:{p:G.P[g[7]]};G.duel=a.u?{v:a.u[0],k:G.P[a.u[1]],a:a.u[2]}:null;const was=G.T[0].score+G.T[1].score;
